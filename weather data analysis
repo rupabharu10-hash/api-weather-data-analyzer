@@ -1,0 +1,68 @@
+import requests
+import csv
+import argparse
+import os
+
+OUTPUT_DIR = "output"
+OUTPUT_FILE = "weather_data.csv"
+
+def fetch_weather_data(city):
+    city_coords = {
+        "hyderabad": (17.3850, 78.4867),
+        "delhi": (28.6139, 77.2090),
+        "mumbai": (19.0760, 72.8777),
+        "bangalore": (12.9716, 77.5946)
+    }
+
+    city = city.lower()
+    if city not in city_coords:
+        raise ValueError("City not supported")
+
+    lat, lon = city_coords[city]
+
+    url = "https://api.open-meteo.com/v1/forecast"
+    params = {
+        "latitude": lat,
+        "longitude": lon,
+        "hourly": "temperature_2m"
+    }
+
+    response = requests.get(url, params=params, timeout=10)
+    response.raise_for_status()
+    return response.json()
+
+def analyze_and_save(data):
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    file_path = os.path.join(OUTPUT_DIR, OUTPUT_FILE)
+
+    temperatures = data["hourly"]["temperature_2m"]
+    times = data["hourly"]["time"]
+
+    avg_temp = sum(temperatures) / len(temperatures)
+    min_temp = min(temperatures)
+    max_temp = max(temperatures)
+
+    with open(file_path, "w", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(["Time", "Temperature"])
+        for t, temp in zip(times, temperatures):
+            writer.writerow([t, temp])
+
+    print("✅ Data saved successfully")
+    print(f"📊 Average Temp: {avg_temp:.2f}")
+    print(f"📉 Min Temp: {min_temp}")
+    print(f"📈 Max Temp: {max_temp}")
+
+def main():
+    parser = argparse.ArgumentParser(description="Weather Data Analyzer")
+    parser.add_argument("--city", required=True, help="City name")
+    args = parser.parse_args()
+
+    try:
+        data = fetch_weather_data(args.city)
+        analyze_and_save(data)
+    except Exception as e:
+        print("❌ Error:", e)
+
+if __name__ == "__main__":
+    main()
